@@ -22,6 +22,7 @@ public record SessionResponse(
         boolean billable,
         UUID recurrenceId,
         UUID rescheduledFromId,
+        String fixedStartsAt,
         List<UUID> overlapsWith) {
 
     private static final DateTimeFormatter LOCAL_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
@@ -42,6 +43,7 @@ public record SessionResponse(
                 details.billable(),
                 details.recurrenceId(),
                 details.rescheduledFromId(),
+                details.fixedStartsAt() == null ? null : LOCAL_DATE_TIME.format(details.fixedStartsAt()),
                 details.overlapsWith());
     }
 }

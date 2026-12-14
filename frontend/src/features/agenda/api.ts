@@ -22,6 +22,8 @@ export interface AgendaSession {
   billable: boolean
   recurrenceId: string | null
   rescheduledFromId: string | null
+  /** Horário fixo (o da sessão original) quando esta veio de um reagendamento; senão null. */
+  fixedStartsAt: string | null
   overlapsWith: string[]
 }
 

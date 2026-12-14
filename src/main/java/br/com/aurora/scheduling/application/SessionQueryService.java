@@ -10,9 +10,11 @@ import br.com.aurora.shared.error.NotFoundException;
 import br.com.aurora.shared.security.CurrentPsychologist;
 import br.com.aurora.shared.time.SystemConstants;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -67,10 +69,20 @@ public class SessionQueryService {
                 .toList();
         Map<UUID, List<UUID>> overlaps = OverlapPolicy.overlapsBySlot(slots);
 
+        // Horário fixo de quem veio de um reagendamento: o da sessão original.
+        Set<UUID> originalIds = targets.stream()
+                .map(TherapySession::getRescheduledFromId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<UUID, LocalDateTime> fixedStarts = originalIds.isEmpty() ? Map.of()
+                : sessions.findByIdInAndPsychologistId(originalIds, current.id()).stream()
+                        .collect(Collectors.toMap(TherapySession::getId, TherapySession::getStartsAt));
+
         return targets.stream()
                 .map(session -> SessionDetails.from(
                         session,
                         names.containsKey(session.getPatientId()) ? names.get(session.getPatientId()).name() : "",
+                        session.getRescheduledFromId() == null ? null : fixedStarts.get(session.getRescheduledFromId()),
                         overlaps.getOrDefault(session.getId(), List.of())))
                 .toList();
     }
