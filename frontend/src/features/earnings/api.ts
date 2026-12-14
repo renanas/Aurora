@@ -28,7 +28,7 @@ export interface Earnings {
   totals: { received: number; receivable: number; expected: number; total: number }
   /** Pagas em sessões que não são cobradas (ex.: canceladas com antecedência): fora dos totais. */
   paidNotBillable: { amount: number; count: number }
-  /** Sessões que já terminaram e continuam agendadas/confirmadas (contam no previsto). */
+  /** Sessões que já terminaram e continuam agendadas (contam no previsto). */
   sessionsWithoutOutcome: number
   /** O período passa do horizonte em que as sessões recorrentes já foram criadas. */
   forecastIncomplete: boolean

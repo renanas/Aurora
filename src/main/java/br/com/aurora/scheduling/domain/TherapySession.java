@@ -107,7 +107,7 @@ public class TherapySession {
     /** Gera cobrança? Canceladas com antecedência e reagendadas não. */
     public boolean isBillable() {
         return switch (status) {
-            case SCHEDULED, CONFIRMED, COMPLETED, NO_SHOW -> true;
+            case SCHEDULED, COMPLETED, NO_SHOW -> true;
             case CANCELLED -> cancellationType == CancellationType.LATE;
             case RESCHEDULED -> false;
         };
@@ -122,17 +122,7 @@ public class TherapySession {
     // Repetir uma ação já aplicada não muda nada (idempotente). Sem regra de horário: como na folha de papel,
     // a psicóloga pode marcar "realizada" ou "faltou" quando quiser.
 
-    /** AGENDADA -> CONFIRMADA. */
-    public void confirm(Instant now) {
-        if (status == SessionStatus.CONFIRMED) {
-            return;
-        }
-        requireOpen();
-        status = SessionStatus.CONFIRMED;
-        updatedAt = now;
-    }
-
-    /** AGENDADA ou CONFIRMADA -> REALIZADA. */
+    /** AGENDADA -> REALIZADA. */
     public void complete(Instant now) {
         if (status == SessionStatus.COMPLETED) {
             return;
@@ -142,7 +132,7 @@ public class TherapySession {
         updatedAt = now;
     }
 
-    /** AGENDADA ou CONFIRMADA -> FALTOU. A sessão continua devida. */
+    /** AGENDADA -> FALTOU. A sessão continua devida. */
     public void markNoShow(Instant now) {
         if (status == SessionStatus.NO_SHOW) {
             return;
@@ -153,7 +143,7 @@ public class TherapySession {
     }
 
     /**
-     * AGENDADA ou CONFIRMADA -> CANCELADA, com o tipo. Já cancelada: só corrige o tipo, se for outro.
+     * AGENDADA -> CANCELADA, com o tipo. Já cancelada: só corrige o tipo, se for outro.
      * O pagamento NÃO é mexido (se já estava pago, continua pago: a tela avisa).
      */
     public void cancel(CancellationType type, Instant now) {
@@ -301,7 +291,7 @@ public class TherapySession {
     }
 
     private void requireOpen() {
-        if (status != SessionStatus.SCHEDULED && status != SessionStatus.CONFIRMED) {
+        if (status != SessionStatus.SCHEDULED) {
             throw new BusinessRuleException("INVALID_STATUS_TRANSITION",
                     "Esta ação não é possível na situação atual da sessão.");
         }

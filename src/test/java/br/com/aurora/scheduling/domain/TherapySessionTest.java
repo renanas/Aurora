@@ -50,7 +50,6 @@ class TherapySessionTest {
     @DisplayName("só AGENDADA, CONFIRMADA, REALIZADA e FALTOU ocupam o horário")
     void statusesThatOccupyTheSlot() {
         assertThat(SessionStatus.SCHEDULED.occupiesSlot()).isTrue();
-        assertThat(SessionStatus.CONFIRMED.occupiesSlot()).isTrue();
         assertThat(SessionStatus.COMPLETED.occupiesSlot()).isTrue();
         assertThat(SessionStatus.NO_SHOW.occupiesSlot()).isTrue();
         assertThat(SessionStatus.CANCELLED.occupiesSlot()).isFalse();

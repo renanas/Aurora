@@ -18,7 +18,7 @@ import java.util.UUID;
  * Ganhos de um período, pela data da sessão (starts_at). Três faixas que somam o total:
  *  - Recebido: sessão cobrável e paga;
  *  - A receber: cobrável, pendente e já com desfecho (realizada, falta ou cancelada em cima da hora);
- *  - Previsto: cobrável, pendente e ainda agendada ou confirmada.
+ *  - Previsto: cobrável, pendente e ainda agendada.
  * Sessão não cobrável (cancelada com antecedência, reagendada) fica fora das três; se mesmo assim estiver
  * paga, entra só no aviso "pagas em sessões não cobráveis", para o total bater com o extrato.
  * A regra de "cobrável" é a da própria sessão ({@link TherapySession#isBillable()}), não é repetida aqui.
@@ -79,14 +79,14 @@ public final class EarningsCalculator {
             return Band.RECEIVED;
         }
         return switch (entry.status()) {
-            case SCHEDULED, CONFIRMED -> Band.EXPECTED;
+            case SCHEDULED -> Band.EXPECTED;
             default -> Band.RECEIVABLE;
         };
     }
 
     /**
      * Sessões fora de [from, to] são ignoradas. {@code now} serve para contar as sessões que já terminaram e
-     * continuam agendadas/confirmadas ("sem desfecho"): elas seguem no Previsto, com o alerta.
+     * continuam agendadas ("sem desfecho"): elas seguem no Previsto, com o alerta.
      */
     public static Result calculate(List<Entry> entries, LocalDate from, LocalDate to, GroupBy groupBy,
             LocalDateTime now) {

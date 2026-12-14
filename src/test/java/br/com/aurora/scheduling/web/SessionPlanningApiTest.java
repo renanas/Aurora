@@ -225,7 +225,7 @@ class SessionPlanningApiTest {
     @DisplayName("corrigir horário de sessão que não está AGENDADA: 422 SESSION_NOT_SCHEDULED")
     void changeTimeNeedsAScheduledSession() throws Exception {
         String id = sessionOfNewPatient("Maria Silva", "09:00");
-        action(id, "confirm").andExpect(status().isOk());
+        action(id, "complete").andExpect(status().isOk());
 
         changeTime(id, at(tomorrow, "14:00"), false)
                 .andExpect(status().isUnprocessableEntity())
@@ -353,7 +353,7 @@ class SessionPlanningApiTest {
     }
 
     @Test
-    @DisplayName("desfazer reagendamento: não vale em sessão comum nem depois de a nova ser confirmada")
+    @DisplayName("desfazer reagendamento: não vale em sessão comum nem depois de a nova ser realizada")
     void undoRescheduleRules() throws Exception {
         String plain = sessionOfNewPatient("Maria Silva", "09:00");
         undo(plain, false)
@@ -361,7 +361,7 @@ class SessionPlanningApiTest {
                 .andExpect(jsonPath("$.code").value("UNDO_RESCHEDULE_NOT_ALLOWED"));
 
         String next = idOf(reschedule(plain, at(tomorrow, "16:00"), false).andExpect(status().isOk()));
-        action(next, "confirm").andExpect(status().isOk());
+        action(next, "complete").andExpect(status().isOk());
         undo(next, false)
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("UNDO_RESCHEDULE_NOT_ALLOWED"));
@@ -391,14 +391,8 @@ class SessionPlanningApiTest {
     }
 
     @Test
-    @DisplayName("reabrir sessão confirmada ou reagendada: 422 REOPEN_NOT_ALLOWED")
+    @DisplayName("reabrir sessão reagendada: 422 REOPEN_NOT_ALLOWED")
     void reopenRules() throws Exception {
-        String confirmed = sessionOfNewPatient("Maria Silva", "09:00");
-        action(confirmed, "confirm").andExpect(status().isOk());
-        reopen(confirmed, false)
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("REOPEN_NOT_ALLOWED"));
-
         String moved = sessionOfNewPatient("João Souza", "11:00");
         reschedule(moved, at(tomorrow, "16:00"), false).andExpect(status().isOk());
         reopen(moved, false)

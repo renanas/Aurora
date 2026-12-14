@@ -30,7 +30,7 @@ export function SessionPanel({
   const mutation = useSessionAction();
   const busy = mutation.isPending;
 
-  const canAct = session.status === 'SCHEDULED' || session.status === 'CONFIRMED';
+  const canAct = session.status === 'SCHEDULED';
   const canReopen = session.status === 'COMPLETED' || session.status === 'CANCELLED' || session.status === 'NO_SHOW';
   const canUndoReschedule = session.rescheduledFromId !== null && session.status === 'SCHEDULED';
   const movedTo =
@@ -133,11 +133,6 @@ export function SessionPanel({
 
         {canAct && mode === 'none' && (
           <div className="mt-6 space-y-2">
-            {session.status === 'SCHEDULED' && (
-              <ActionButton tone="primary" disabled={busy} onClick={() => run({ kind: 'confirm' })}>
-                Confirmar sessão
-              </ActionButton>
-            )}
             <ActionButton disabled={busy} onClick={() => run({ kind: 'complete' })}>
               Marcar como realizada
             </ActionButton>
@@ -147,11 +142,9 @@ export function SessionPanel({
             <ActionButton disabled={busy} onClick={() => open('reschedule')}>
               Reagendar
             </ActionButton>
-            {session.status === 'SCHEDULED' && (
-              <ActionButton disabled={busy} onClick={() => open('time')}>
-                Corrigir horário
-              </ActionButton>
-            )}
+            <ActionButton disabled={busy} onClick={() => open('time')}>
+              Corrigir horário
+            </ActionButton>
             <ActionButton tone="danger" disabled={busy} onClick={() => open('cancel')}>
               Cancelar sessão
             </ActionButton>
@@ -304,7 +297,7 @@ function TimeForm({
   );
 }
 
-function DateTimeFields({
+export function DateTimeFields({
   date,
   time,
   onDate,
@@ -330,15 +323,45 @@ function DateTimeFields({
   );
 }
 
+/** Na criação, troca entre "Sessão" e "Compromisso" sem perder a data e o horário escolhidos. */
+export function KindSwitch({
+  current,
+  onSwitch,
+}: {
+  current: 'session' | 'appointment';
+  onSwitch: () => void;
+}) {
+  const option = (kind: 'session' | 'appointment', label: string) => (
+    <button
+      type="button"
+      onClick={kind === current ? undefined : onSwitch}
+      aria-pressed={kind === current}
+      className={`flex-1 rounded-md px-3 py-2 text-sm font-medium ${
+        kind === current ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="mb-4 flex gap-1 rounded-lg bg-slate-100 p-1">
+      {option('session', 'Sessão')}
+      {option('appointment', 'Compromisso')}
+    </div>
+  );
+}
+
 /** Sessão avulsa: escolhe o paciente, a data e o horário. */
 export function NewSessionPanel({
   initialDate,
   initialTime,
   onClose,
+  onSwitchToAppointment,
 }: {
   initialDate: string;
   initialTime: string;
   onClose: () => void;
+  onSwitchToAppointment: (date: string, time: string) => void;
 }) {
   const patients = useActivePatients();
   const create = useCreateSession();
@@ -365,6 +388,7 @@ export function NewSessionPanel({
             ✕
           </button>
         </div>
+        <KindSwitch current="session" onSwitch={() => onSwitchToAppointment(date, time)} />
         <p className="text-sm text-slate-600">
           Sessão avulsa, fora do horário recorrente. O valor é o valor atual do paciente.
         </p>
@@ -449,7 +473,7 @@ const actionButtonTones = {
   danger: 'border-rose-300 bg-white text-rose-800 hover:bg-rose-50',
 };
 
-function ActionButton({
+export function ActionButton({
   tone = 'neutral',
   disabled,
   onClick,

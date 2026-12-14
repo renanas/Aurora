@@ -51,8 +51,6 @@ class EarningsCalculatorTest {
                 .isEqualTo(Band.RECEIVABLE); // cancelada em cima da hora (cobrável)
         assertThat(EarningsCalculator.classify(billable(MONDAY, SessionStatus.SCHEDULED, false, "180")))
                 .isEqualTo(Band.EXPECTED);
-        assertThat(EarningsCalculator.classify(billable(MONDAY, SessionStatus.CONFIRMED, false, "180")))
-                .isEqualTo(Band.EXPECTED);
         assertThat(EarningsCalculator.classify(entry(MONDAY, 9, SessionStatus.CANCELLED, false, true, "180")))
                 .isEqualTo(Band.NOT_BILLABLE);
     }
@@ -133,11 +131,11 @@ class EarningsCalculatorTest {
     }
 
     @Test
-    @DisplayName("sessão já terminada e ainda agendada/confirmada continua no previsto, com o alerta")
+    @DisplayName("sessão já terminada e ainda agendada continua no previsto, com o alerta")
     void countsPastSessionsWithoutOutcome() {
         List<Entry> entries = List.of(
                 billable(MONDAY, SessionStatus.SCHEDULED, false, "100"),            // segunda: já passou
-                billable(MONDAY.plusDays(1), SessionStatus.CONFIRMED, false, "100"), // terça: já passou
+                billable(MONDAY.plusDays(1), SessionStatus.SCHEDULED, false, "100"), // terça: já passou
                 entry(NOW.toLocalDate(), 12, SessionStatus.SCHEDULED, true, false, "100"), // em andamento
                 billable(MONDAY.plusDays(4), SessionStatus.SCHEDULED, false, "100"), // sexta: futuro
                 billable(MONDAY, SessionStatus.SCHEDULED, true, "100"));            // passou, mas paga
