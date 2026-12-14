@@ -54,11 +54,6 @@ class TherapySessionActionsTest {
     @Test
     @DisplayName("ação em sessão já resolvida (realizada, falta, cancelada): INVALID_STATUS_TRANSITION")
     void resolvedSessionsRejectOtherActions() {
-        TherapySession completed = newSession();
-        completed.complete(NOW);
-        assertRule(() -> completed.markNoShow(NOW), "INVALID_STATUS_TRANSITION");
-        assertRule(() -> completed.cancel(CancellationType.EARLY, NOW), "INVALID_STATUS_TRANSITION");
-
         TherapySession noShow = newSession();
         noShow.markNoShow(NOW);
         assertRule(() -> noShow.complete(NOW), "INVALID_STATUS_TRANSITION");
@@ -66,6 +61,21 @@ class TherapySessionActionsTest {
         TherapySession cancelled = newSession();
         cancelled.cancel(CancellationType.LATE, NOW);
         assertRule(() -> cancelled.complete(NOW), "INVALID_STATUS_TRANSITION");
+    }
+
+    @Test
+    @DisplayName("realizada (inclusive a concluída sozinha) ainda pode virar falta ou cancelada")
+    void completedCanBecomeNoShowOrCancelled() {
+        TherapySession noShow = newSession();
+        noShow.complete(NOW);
+        noShow.markNoShow(NOW);
+        TherapySession cancelled = newSession();
+        cancelled.complete(NOW);
+        cancelled.cancel(CancellationType.LATE, NOW);
+
+        assertThat(noShow.getStatus()).isEqualTo(SessionStatus.NO_SHOW);
+        assertThat(cancelled.getStatus()).isEqualTo(SessionStatus.CANCELLED);
+        assertThat(cancelled.getCancellationType()).isEqualTo(CancellationType.LATE);
     }
 
     @Test
