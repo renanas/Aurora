@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ações da psicóloga sobre uma sessão: confirmar, realizada, faltou, cancelar e pagamento.
+ * Ações da psicóloga sobre uma sessão: realizada, faltou, cancelar e pagamento.
  * As regras ficam na entidade; aqui só se carrega, se aplica e se devolve a sessão atualizada
  * (a mesma resposta de GET /sessions/{id}, com nome do paciente e avisos de sobreposição).
  */
@@ -30,12 +30,6 @@ public class SessionActionService {
         this.query = query;
         this.clock = clock;
         this.current = current;
-    }
-
-    @Transactional
-    public SessionDetails confirm(UUID id) {
-        load(id).confirm(now());
-        return query.get(id);
     }
 
     @Transactional

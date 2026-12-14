@@ -1,6 +1,7 @@
 import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
 import AccountsPage from './features/accounts/AccountsPage'
 import AgendaPage from './features/agenda/AgendaPage'
+import SessionReminder from './features/agenda/SessionReminder'
 import { useMe } from './features/auth/api'
 import AuthGate from './features/auth/AuthGate'
 import EarningsPage from './features/earnings/EarningsPage'
@@ -27,6 +28,7 @@ function Layout() {
 
   return (
     <div className="min-h-screen">
+      <SessionReminder />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
           <Link to="/agenda" className="text-xl font-semibold text-indigo-700">

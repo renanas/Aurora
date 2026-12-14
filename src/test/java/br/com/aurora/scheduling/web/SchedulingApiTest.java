@@ -237,7 +237,7 @@ class SchedulingApiTest {
     void anchorNotAfterCurrentIsRejectedAndRollsBack() throws Exception {
         String patientId = createPatient("Maria Silva");
         createRecurrence(patientId, tomorrow, "09:00", "WEEKLY");
-        updateFirstSession(patientId, "status = 'CONFIRMED'");
+        updateFirstSession(patientId, "status = 'COMPLETED'");
 
         putRecurrence(patientId, tomorrow, "10:00", "WEEKLY")
                 .andExpect(status().isUnprocessableEntity())
@@ -248,12 +248,12 @@ class SchedulingApiTest {
     }
 
     @Test
-    @DisplayName("sessões que já foram mexidas (confirmada, paga) não são apagadas ao trocar o horário")
+    @DisplayName("sessões que já foram mexidas (realizada, paga) não são apagadas ao trocar o horário")
     void touchedSessionsSurviveAReplacement() throws Exception {
         String patientId = createPatient("Maria Silva");
         createRecurrence(patientId, tomorrow, "09:00", "WEEKLY");
-        // a de +50 dias é a última; confirma a de +36 e marca a de +43 como paga
-        jdbc.update("UPDATE therapy_session SET status = 'CONFIRMED' WHERE patient_id = ? AND starts_at::date = ?",
+        // a de +50 dias é a última; marca a de +36 como realizada e marca a de +43 como paga
+        jdbc.update("UPDATE therapy_session SET status = 'COMPLETED' WHERE patient_id = ? AND starts_at::date = ?",
                 UUID.fromString(patientId), today.plusDays(36));
         jdbc.update("UPDATE therapy_session SET payment_status = 'PAID', paid_at = now() "
                         + "WHERE patient_id = ? AND starts_at::date = ?",

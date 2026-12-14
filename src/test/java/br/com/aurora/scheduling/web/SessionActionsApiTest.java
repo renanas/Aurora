@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/** Ações da sessão (entrega C) contra PostgreSQL real: confirmar, realizada, falta, cancelar e pagamento. */
+/** Ações da sessão (entrega C) contra PostgreSQL real: realizada, falta, cancelar e pagamento. */
 @SpringBootTest
 @Import({TestcontainersConfig.class, TestPsychologistConfig.class})
 class SessionActionsApiTest {
@@ -108,18 +108,11 @@ class SessionActionsApiTest {
     // ---------- situação ----------
 
     @Test
-    @DisplayName("confirmar: 200 com a sessão CONFIRMADA; repetir também devolve 200")
-    void confirm() throws Exception {
+    @DisplayName("confirmar não existe mais: toda sessão marcada já conta como confirmada")
+    void confirmIsGone() throws Exception {
         String id = sessionFor("Maria Silva", "09:00");
 
-        action(id, "confirm")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(id))
-                .andExpect(jsonPath("$.status").value("CONFIRMED"))
-                .andExpect(jsonPath("$.patientName").value("Maria Silva"));
-        action(id, "confirm")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+        action(id, "confirm").andExpect(status().is4xxClientError());
     }
 
     @Test
@@ -211,8 +204,7 @@ class SessionActionsApiTest {
     void unknownSessionIsNotFound() throws Exception {
         String unknown = UUID.randomUUID().toString();
 
-        action(unknown, "confirm").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
-        action(unknown, "complete").andExpect(status().isNotFound());
+        action(unknown, "complete").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
         action(unknown, "no-show").andExpect(status().isNotFound());
         cancel(unknown, "EARLY").andExpect(status().isNotFound());
         payment(unknown, "PAID").andExpect(status().isNotFound());

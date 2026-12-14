@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Quando o valor do paciente muda, só sessões futuras, AGENDADAS ou CONFIRMADAS e com pagamento PENDENTE acompanham. */
+/** Quando o valor do paciente muda, só sessões futuras, AGENDADAS e com pagamento PENDENTE acompanham. */
 @Service
 public class SessionPriceService {
 
@@ -29,7 +29,7 @@ public class SessionPriceService {
     public int applyNewPrice(UUID patientId, BigDecimal newPrice) {
         List<TherapySession> targets = sessions.findPriceUpdatable(
                 patientId, LocalDateTime.now(clock),
-                List.of(SessionStatus.SCHEDULED, SessionStatus.CONFIRMED), PaymentStatus.PENDING);
+                List.of(SessionStatus.SCHEDULED), PaymentStatus.PENDING);
         Instant now = Instant.now(clock);
         targets.forEach(session -> session.changeAmount(newPrice, now));
         return targets.size();

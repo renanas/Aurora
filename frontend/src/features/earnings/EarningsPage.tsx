@@ -17,7 +17,7 @@ const BAND = {
 const BAND_HINT = {
   received: 'Sessões pagas.',
   receivable: 'Realizadas, faltas e cancelamentos em cima da hora ainda não pagos.',
-  expected: 'Sessões agendadas ou confirmadas ainda não pagas.',
+  expected: 'Sessões agendadas ainda não pagas.',
 } as const
 
 const navButton = 'rounded-lg border border-slate-300 bg-white px-4 py-2 text-slate-700 hover:bg-slate-50'

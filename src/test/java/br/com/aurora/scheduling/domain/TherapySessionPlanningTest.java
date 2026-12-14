@@ -65,7 +65,7 @@ class TherapySessionPlanningTest {
     @DisplayName("corrigir horário só vale para sessão AGENDADA: SESSION_NOT_SCHEDULED")
     void changeStartOnlyWhenScheduled() {
         TherapySession session = newSession();
-        session.confirm(NOW);
+        session.complete(NOW);
 
         assertRule(() -> session.changeStart(ELEVEN, NOW), "SESSION_NOT_SCHEDULED");
     }
@@ -130,13 +130,13 @@ class TherapySessionPlanningTest {
     }
 
     @Test
-    @DisplayName("desfazer reagendamento: não vale se a nova já foi confirmada ou se não veio de reagendamento")
+    @DisplayName("desfazer reagendamento: não vale se a nova já foi realizada ou se não veio de reagendamento")
     void undoRescheduleRules() {
         TherapySession original = newSession();
-        TherapySession confirmedNext = original.rescheduleTo(ELEVEN, NOW);
-        ReflectionTestUtils.setField(confirmedNext, "id", UUID.randomUUID());
-        confirmedNext.confirm(NOW);
-        assertRule(() -> confirmedNext.undoReschedule(original, NOW), "UNDO_RESCHEDULE_NOT_ALLOWED");
+        TherapySession completedNext = original.rescheduleTo(ELEVEN, NOW);
+        ReflectionTestUtils.setField(completedNext, "id", UUID.randomUUID());
+        completedNext.complete(NOW);
+        assertRule(() -> completedNext.undoReschedule(original, NOW), "UNDO_RESCHEDULE_NOT_ALLOWED");
 
         TherapySession plain = newSession();
         TherapySession other = newSession();
@@ -164,15 +164,11 @@ class TherapySessionPlanningTest {
     }
 
     @Test
-    @DisplayName("reabrir: repetir é inofensivo; confirmada e reagendada não reabrem (REOPEN_NOT_ALLOWED)")
+    @DisplayName("reabrir: repetir é inofensivo; reagendada não reabre (REOPEN_NOT_ALLOWED)")
     void reopenRules() {
         TherapySession scheduled = newSession();
         scheduled.reopen(NOW);
         assertThat(scheduled.getStatus()).isEqualTo(SessionStatus.SCHEDULED);
-
-        TherapySession confirmed = newSession();
-        confirmed.confirm(NOW);
-        assertRule(() -> confirmed.reopen(NOW), "REOPEN_NOT_ALLOWED");
 
         TherapySession moved = newSession();
         moved.rescheduleTo(ELEVEN, NOW);

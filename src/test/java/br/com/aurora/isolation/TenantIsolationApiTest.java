@@ -242,7 +242,6 @@ class TenantIsolationApiTest {
         psychologists.as(bia);
 
         assertNotFound(mvc.perform(get(base)));
-        assertNotFound(mvc.perform(post(base + "/confirm")));
         assertNotFound(mvc.perform(post(base + "/complete")));
         assertNotFound(mvc.perform(post(base + "/no-show")));
         assertNotFound(json(post(base + "/cancel"), "{\"cancellationType\":\"EARLY\"}"));

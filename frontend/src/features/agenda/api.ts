@@ -3,7 +3,7 @@ import { api, type Conflict } from '../../shared/api/client'
 import { withOverlapConfirmation } from '../../shared/api/overlap'
 import { timeOf } from '../../shared/lib/dates'
 
-export type SessionStatus = 'SCHEDULED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'RESCHEDULED'
+export type SessionStatus = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'RESCHEDULED'
 
 /** Datas como o servidor envia: "2026-09-28T09:00" (sem segundos, sem fuso). */
 export interface AgendaSession {
@@ -39,7 +39,7 @@ export type CancellationType = 'EARLY' | 'LATE'
 
 /** Ações da psicóloga sobre uma sessão. Todas podem ser repetidas sem efeito colateral. */
 export type SessionAction =
-  | { kind: 'confirm' | 'complete' | 'no-show' }
+  | { kind: 'complete' | 'no-show' }
   | { kind: 'cancel'; cancellationType: CancellationType }
   | { kind: 'payment'; status: 'PAID' | 'PENDING' }
   | { kind: 'reopen' }

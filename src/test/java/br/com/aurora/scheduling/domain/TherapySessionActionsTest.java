@@ -31,27 +31,13 @@ class TherapySessionActionsTest {
     }
 
     @Test
-    @DisplayName("confirmar: AGENDADA vira CONFIRMADA, e repetir não muda nada")
-    void confirmIsIdempotent() {
+    @DisplayName("realizada: vale a partir de AGENDADA, e repetir não muda nada")
+    void completeFromScheduled() {
         TherapySession session = newSession();
+        session.complete(NOW);
+        session.complete(NOW);
 
-        session.confirm(NOW);
-        session.confirm(NOW);
-
-        assertThat(session.getStatus()).isEqualTo(SessionStatus.CONFIRMED);
-    }
-
-    @Test
-    @DisplayName("realizada: vale a partir de AGENDADA e de CONFIRMADA")
-    void completeFromOpenStatuses() {
-        TherapySession fromScheduled = newSession();
-        fromScheduled.complete(NOW);
-        TherapySession fromConfirmed = newSession();
-        fromConfirmed.confirm(NOW);
-        fromConfirmed.complete(NOW);
-
-        assertThat(fromScheduled.getStatus()).isEqualTo(SessionStatus.COMPLETED);
-        assertThat(fromConfirmed.getStatus()).isEqualTo(SessionStatus.COMPLETED);
+        assertThat(session.getStatus()).isEqualTo(SessionStatus.COMPLETED);
     }
 
     @Test
@@ -70,7 +56,6 @@ class TherapySessionActionsTest {
     void resolvedSessionsRejectOtherActions() {
         TherapySession completed = newSession();
         completed.complete(NOW);
-        assertRule(() -> completed.confirm(NOW), "INVALID_STATUS_TRANSITION");
         assertRule(() -> completed.markNoShow(NOW), "INVALID_STATUS_TRANSITION");
         assertRule(() -> completed.cancel(CancellationType.EARLY, NOW), "INVALID_STATUS_TRANSITION");
 
@@ -80,7 +65,6 @@ class TherapySessionActionsTest {
 
         TherapySession cancelled = newSession();
         cancelled.cancel(CancellationType.LATE, NOW);
-        assertRule(() -> cancelled.confirm(NOW), "INVALID_STATUS_TRANSITION");
         assertRule(() -> cancelled.complete(NOW), "INVALID_STATUS_TRANSITION");
     }
 

@@ -50,11 +50,6 @@ public class SessionController {
 
     // ---------- ações (todas idempotentes: repetir devolve 200 com o estado atual) ----------
 
-    @PostMapping("/{id}/confirm")
-    public SessionResponse confirm(@PathVariable("id") UUID id) {
-        return SessionResponse.from(actions.confirm(id));
-    }
-
     @PostMapping("/{id}/complete")
     public SessionResponse complete(@PathVariable("id") UUID id) {
         return SessionResponse.from(actions.complete(id));
