@@ -8,22 +8,29 @@ export const statusLabel: Record<SessionStatus, string> = {
   RESCHEDULED: 'Reagendada',
 };
 
-/** Classes do bloco na grade. Escritas por extenso para o Tailwind encontrá-las. */
+/*
+ * Paleta da agenda. Todos os blocos têm a mesma força: fundo 200, borda 500, texto 950
+ * (o amarelo dos compromissos usa borda 600: a 500 some no fundo claro).
+ * Só o horário fixo de uma sessão reagendada fica mais apagado, de propósito.
+ *   roxo = agendada · verde = realizada · rosa = falta · cinza riscado = cancelada
+ *   azul = reagendada (no horário novo) · amarelo = compromisso (AgendaPage)
+ * Escritas por extenso para o Tailwind encontrá-las.
+ */
 export const statusBlockClasses: Record<SessionStatus, string> = {
-  SCHEDULED: 'bg-indigo-50 border-indigo-300 text-indigo-900',
-  COMPLETED: 'bg-emerald-50 border-emerald-400 text-emerald-900',
-  CANCELLED: 'bg-slate-100 border-slate-300 text-slate-500 line-through',
-  NO_SHOW: 'bg-rose-50 border-rose-300 text-rose-900',
-  RESCHEDULED: 'bg-slate-100 border-dashed border-slate-300 text-slate-500',
+  SCHEDULED: 'bg-indigo-200 border-indigo-500 text-indigo-950',
+  COMPLETED: 'bg-emerald-200 border-emerald-500 text-emerald-950',
+  CANCELLED: 'bg-slate-200 border-slate-500 text-slate-700 line-through',
+  NO_SHOW: 'bg-rose-200 border-rose-500 text-rose-950',
+  RESCHEDULED: 'bg-slate-50 border-dashed border-slate-300 text-slate-400',
 };
 
-/** Classes da etiqueta de status no painel. */
+/** Classes da etiqueta de status no painel (mesma força dos blocos). */
 export const statusBadgeClasses: Record<SessionStatus, string> = {
-  SCHEDULED: 'bg-indigo-100 text-indigo-800',
-  COMPLETED: 'bg-emerald-100 text-emerald-800',
-  CANCELLED: 'bg-slate-200 text-slate-700',
-  NO_SHOW: 'bg-rose-100 text-rose-800',
-  RESCHEDULED: 'bg-slate-200 text-slate-700',
+  SCHEDULED: 'bg-indigo-200 text-indigo-950',
+  COMPLETED: 'bg-emerald-200 text-emerald-950',
+  CANCELLED: 'bg-slate-200 text-slate-800',
+  NO_SHOW: 'bg-rose-200 text-rose-950',
+  RESCHEDULED: 'bg-slate-100 text-slate-600',
 };
 
 export const cancellationLabel: Record<string, string> = {

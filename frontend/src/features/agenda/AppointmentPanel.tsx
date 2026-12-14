@@ -80,7 +80,7 @@ export function AppointmentPanel({
           <KindSwitch current="appointment" onSwitch={() => onSwitchToSession(date, startTime)} />
         )}
         <p className="text-sm text-slate-600">
-          Algo seu que ocupa a agenda (supervisão, curso, médico). Aparece em verde e não entra nos ganhos.
+          Algo seu que ocupa a agenda (supervisão, curso, médico). Aparece em amarelo e não entra nos ganhos.
         </p>
 
         <label className="mt-4 block text-sm text-slate-700">
