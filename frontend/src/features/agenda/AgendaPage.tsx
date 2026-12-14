@@ -30,9 +30,9 @@ const TOUCH_HOLD_MS = 400;
 const TOUCH_SLOP_PX = 8;
 const MOUSE_SLOP_PX = 5;
 
-const APPOINTMENT_BLOCK_CLASSES = 'bg-green-200 border-green-600 text-green-950';
+const APPOINTMENT_BLOCK_CLASSES = 'bg-yellow-200 border-yellow-600 text-yellow-950';
 /** Sessão que saiu do horário fixo por um reagendamento (e ainda vai acontecer). */
-const MOVED_BLOCK_CLASSES = 'bg-sky-100 border-sky-500 text-sky-900';
+const MOVED_BLOCK_CLASSES = 'bg-sky-200 border-sky-500 text-sky-950';
 
 /** "ter 14:00": dia da semana e hora do horário fixo de uma sessão reagendada. */
 function fixedLabel(fixedStartsAt: string): string {
@@ -367,7 +367,7 @@ export default function AgendaPage() {
           <button
             type="button"
             onClick={() => startCreating('appointment', defaultNewDate, '09:00')}
-            className="rounded-lg border border-green-400 bg-green-50 px-4 py-2 font-medium text-green-900 hover:bg-green-100"
+            className="rounded-lg border border-yellow-600 bg-yellow-200 px-4 py-2 font-medium text-yellow-950 hover:bg-yellow-300"
           >
             Novo compromisso
           </button>
@@ -417,7 +417,7 @@ export default function AgendaPage() {
       )}
 
       <p className="mb-2 text-xs text-slate-500">
-        Para reagendar, segure a sessão e arraste para o novo horário. Compromissos aparecem em verde; sessão reagendada fica em azul, e o horário fixo dela, apagado.
+        Para reagendar, segure a sessão e arraste para o novo horário. Compromissos aparecem em amarelo; sessão reagendada fica em azul, e o horário fixo dela, apagado.
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -533,7 +533,7 @@ export default function AgendaPage() {
                         data-drag-id={appointment.id}
                         data-drag-kind="appointment"
                         onClick={() => openItem('appointment', appointment.id)}
-                        className={`absolute select-none overflow-hidden rounded-md border px-1.5 py-1 text-left text-xs leading-tight shadow-sm [-webkit-touch-callout:none] ${APPOINTMENT_BLOCK_CLASSES} ${isSelected ? 'outline outline-2 outline-green-700' : ''} ${isDragged ? 'opacity-40' : ''}`}
+                        className={`absolute select-none overflow-hidden rounded-md border px-1.5 py-1 text-left text-xs leading-tight shadow-sm [-webkit-touch-callout:none] ${APPOINTMENT_BLOCK_CLASSES} ${isSelected ? 'outline outline-2 outline-yellow-700' : ''} ${isDragged ? 'opacity-40' : ''}`}
                         style={box}
                         aria-label={`Compromisso: ${appointment.title}, ${timeOf(appointment.startsAt)} às ${timeOf(appointment.endsAt)}`}
                       >
@@ -546,7 +546,7 @@ export default function AgendaPage() {
                   })}
                   {ghost && (
                     <div
-                      className={`pointer-events-none absolute inset-x-0.5 z-10 rounded-md border-2 border-dashed px-1.5 py-1 text-xs font-semibold shadow-lg ${ghost.kind === 'appointment' ? 'border-green-700 bg-green-100/90 text-green-950' : 'border-indigo-600 bg-indigo-50/90 text-indigo-900'}`}
+                      className={`pointer-events-none absolute inset-x-0.5 z-10 rounded-md border-2 border-dashed px-1.5 py-1 text-xs font-semibold shadow-lg ${ghost.kind === 'appointment' ? 'border-yellow-700 bg-yellow-200/90 text-yellow-950' : 'border-indigo-600 bg-indigo-200/90 text-indigo-950'}`}
                       style={{
                         top: ((ghost.target.startMinutes - startHour * 60) / 60) * HOUR_PX,
                         height: (ghost.durationMinutes / 60) * HOUR_PX - 2,
