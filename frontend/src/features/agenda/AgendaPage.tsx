@@ -77,11 +77,9 @@ export default function AgendaPage() {
   const weekEnd = addDays(weekStart, 6);
 
   const sessionsQuery = useSessions(toDateString(weekStart), toDateString(weekEnd));
-  // A sessão original de um reagendamento não aparece: a nova mostra o horário fixo.
-  const sessions = useMemo(
-    () => (sessionsQuery.data ?? []).filter((session) => session.status !== 'RESCHEDULED'),
-    [sessionsQuery.data],
-  );
+  // A original de um reagendamento aparece apagada no horário fixo; a nova, em azul, no horário novo.
+  // Reagendar de novo só move a nova (o servidor não cria outra), então nunca há mais de dois blocos.
+  const sessions = useMemo(() => sessionsQuery.data ?? [], [sessionsQuery.data]);
   const appointmentsQuery = useAppointments(toDateString(weekStart), toDateString(weekEnd));
   const appointments = useMemo(() => appointmentsQuery.data ?? [], [appointmentsQuery.data]);
   const sessionAction = useSessionAction();
@@ -419,7 +417,7 @@ export default function AgendaPage() {
       )}
 
       <p className="mb-2 text-xs text-slate-500">
-        Para reagendar, segure a sessão e arraste para o novo horário. Compromissos aparecem em verde; sessões reagendadas, em azul.
+        Para reagendar, segure a sessão e arraste para o novo horário. Compromissos aparecem em verde; sessão reagendada fica em azul, e o horário fixo dela, apagado.
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
