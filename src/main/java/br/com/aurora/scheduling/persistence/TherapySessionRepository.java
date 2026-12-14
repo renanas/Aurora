@@ -3,6 +3,7 @@ package br.com.aurora.scheduling.persistence;
 import br.com.aurora.scheduling.domain.PaymentStatus;
 import br.com.aurora.scheduling.domain.SessionStatus;
 import br.com.aurora.scheduling.domain.TherapySession;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -10,8 +11,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface TherapySessionRepository extends JpaRepository<TherapySession, UUID> {
 
@@ -31,6 +34,20 @@ public interface TherapySessionRepository extends JpaRepository<TherapySession, 
 
     /** Várias sessões pelo id, só da psicóloga dada. */
     List<TherapySession> findByIdInAndPsychologistId(Collection<UUID> ids, UUID psychologistId);
+
+    /**
+     * Conclui as sessões AGENDADAS que já terminaram (de todas as psicólogas): quem não foi cancelada,
+     * reagendada nem marcada como falta, aconteceu. ends_at é calculado pelo banco.
+     */
+    @Transactional
+    @Modifying
+    @Query(value = """
+            update therapy_session
+            set status = 'COMPLETED', updated_at = :now, version = version + 1
+            where status = 'SCHEDULED'
+              and ends_at <= :wallClock
+            """, nativeQuery = true)
+    int completeEndedBefore(@Param("wallClock") LocalDateTime wallClock, @Param("now") Instant now);
 
     long countByRecurrenceId(UUID recurrenceId);
 

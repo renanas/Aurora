@@ -174,14 +174,23 @@ class SessionActionsApiTest {
     @DisplayName("ação que não cabe na situação atual: 422 INVALID_STATUS_TRANSITION")
     void invalidTransitionIsRejected() throws Exception {
         String id = sessionFor("Maria Silva", "09:00");
-        action(id, "complete").andExpect(status().isOk());
+        action(id, "no-show").andExpect(status().isOk());
 
-        cancel(id, "EARLY")
+        action(id, "complete")
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
-        action(id, "no-show")
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+    }
+
+    @Test
+    @DisplayName("realizada (a que passou do horário vira sozinha) ainda pode virar falta ou cancelada")
+    void completedCanStillBeCorrected() throws Exception {
+        String noShow = sessionFor("Maria Silva", "09:00");
+        action(noShow, "complete").andExpect(status().isOk());
+        action(noShow, "no-show").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("NO_SHOW"));
+
+        String cancelled = sessionFor("João Souza", "11:00");
+        action(cancelled, "complete").andExpect(status().isOk());
+        cancel(cancelled, "LATE").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
     }
 
     @Test

@@ -31,6 +31,8 @@ export function SessionPanel({
   const busy = mutation.isPending;
 
   const canAct = session.status === 'SCHEDULED';
+  // Sessão que passou do horário é concluída sozinha; se não aconteceu, ainda dá para marcar falta ou cancelar.
+  const isCompleted = session.status === 'COMPLETED';
   const canReopen = session.status === 'COMPLETED' || session.status === 'CANCELLED' || session.status === 'NO_SHOW';
   const canUndoReschedule = session.rescheduledFromId !== null && session.status === 'SCHEDULED';
   const movedTo =
@@ -153,7 +155,21 @@ export function SessionPanel({
           </div>
         )}
 
-        {canAct && mode === 'cancel' && (
+        {isCompleted && mode === 'none' && (
+          <div className="mt-6 space-y-2">
+            <ActionButton disabled={busy} onClick={() => run({ kind: 'no-show' })}>
+              Marcar falta
+            </ActionButton>
+            <ActionButton tone="danger" disabled={busy} onClick={() => open('cancel')}>
+              Cancelar sessão
+            </ActionButton>
+            <p className="text-sm text-slate-600">
+              Sessões são marcadas como realizadas sozinhas quando passa o horário. Se não aconteceu, marque aqui.
+            </p>
+          </div>
+        )}
+
+        {(canAct || isCompleted) && mode === 'cancel' && (
           <div className="mt-6 rounded-lg border border-slate-200 p-3">
             <p className="font-medium text-slate-900">Como foi o cancelamento?</p>
             <div className="mt-3 space-y-2">

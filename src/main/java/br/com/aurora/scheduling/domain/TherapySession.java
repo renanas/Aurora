@@ -132,18 +132,22 @@ public class TherapySession {
         updatedAt = now;
     }
 
-    /** AGENDADA -> FALTOU. A sessão continua devida. */
+    /**
+     * AGENDADA ou REALIZADA -> FALTOU. A sessão continua devida.
+     * Vale a partir de REALIZADA porque sessão que passou do horário é concluída sozinha.
+     */
     public void markNoShow(Instant now) {
         if (status == SessionStatus.NO_SHOW) {
             return;
         }
-        requireOpen();
+        requireOpenOrCompleted();
         status = SessionStatus.NO_SHOW;
         updatedAt = now;
     }
 
     /**
-     * AGENDADA -> CANCELADA, com o tipo. Já cancelada: só corrige o tipo, se for outro.
+     * AGENDADA ou REALIZADA -> CANCELADA, com o tipo. Já cancelada: só corrige o tipo, se for outro.
+     * Vale a partir de REALIZADA porque sessão que passou do horário é concluída sozinha.
      * O pagamento NÃO é mexido (se já estava pago, continua pago: a tela avisa).
      */
     public void cancel(CancellationType type, Instant now) {
@@ -155,7 +159,7 @@ public class TherapySession {
             }
             return;
         }
-        requireOpen();
+        requireOpenOrCompleted();
         status = SessionStatus.CANCELLED;
         cancellationType = type;
         updatedAt = now;
@@ -287,6 +291,12 @@ public class TherapySession {
             }
             default -> throw new BusinessRuleException("REOPEN_NOT_ALLOWED",
                     "Só é possível reabrir uma sessão realizada, cancelada ou com falta.");
+        }
+    }
+
+    private void requireOpenOrCompleted() {
+        if (status != SessionStatus.COMPLETED) {
+            requireOpen();
         }
     }
 
