@@ -23,9 +23,12 @@ public record SessionDetails(
         boolean billable,
         UUID recurrenceId,
         UUID rescheduledFromId,
+        LocalDateTime fixedStartsAt,
         List<UUID> overlapsWith) {
 
-    static SessionDetails from(TherapySession session, String patientName, List<UUID> overlapsWith) {
+    /** fixedStartsAt: horário da sessão original, quando esta veio de um reagendamento; senão null. */
+    static SessionDetails from(TherapySession session, String patientName, LocalDateTime fixedStartsAt,
+            List<UUID> overlapsWith) {
         return new SessionDetails(
                 session.getId(),
                 session.getPatientId(),
@@ -41,6 +44,7 @@ public record SessionDetails(
                 session.isBillable(),
                 session.getRecurrenceId(),
                 session.getRescheduledFromId(),
+                fixedStartsAt,
                 overlapsWith);
     }
 }

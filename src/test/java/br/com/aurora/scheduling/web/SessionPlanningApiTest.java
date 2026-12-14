@@ -262,6 +262,7 @@ class SessionPlanningApiTest {
                 .andExpect(jsonPath("$.status").value("SCHEDULED"))
                 .andExpect(jsonPath("$.startsAt").value(at(tomorrow, "16:00")))
                 .andExpect(jsonPath("$.rescheduledFromId").value(original))
+                .andExpect(jsonPath("$.fixedStartsAt").value(at(tomorrow, "09:00")))
                 .andExpect(jsonPath("$.recurrenceId").doesNotExist())
                 .andExpect(jsonPath("$.paymentStatus").value("PAID"))
                 .andExpect(jsonPath("$.paidAt").isNotEmpty())
@@ -326,7 +327,7 @@ class SessionPlanningApiTest {
     }
 
     @Test
-    @DisplayName("desfazer reagendamento: a original volta com o pagamento, a nova é cancelada, e dá para reagendar de novo")
+    @DisplayName("desfazer reagendamento: a original volta com o pagamento, a nova é apagada, e dá para reagendar de novo")
     void undoReschedule() throws Exception {
         String original = sessionOfNewPatient("Maria Silva", "09:00");
         mvc.perform(put("/api/sessions/" + original + "/payment").contentType(MediaType.APPLICATION_JSON)
@@ -339,17 +340,46 @@ class SessionPlanningApiTest {
                 .andExpect(jsonPath("$.status").value("SCHEDULED"))
                 .andExpect(jsonPath("$.paymentStatus").value("PAID"))
                 .andExpect(jsonPath("$.paidAt").isNotEmpty());
-        mvc.perform(get("/api/sessions/" + next))
-                .andExpect(jsonPath("$.status").value("CANCELLED"))
-                .andExpect(jsonPath("$.cancellationType").value("EARLY"))
-                .andExpect(jsonPath("$.billable").value(false))
-                .andExpect(jsonPath("$.paymentStatus").value("PENDING"));
-
-        undo(next, false).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(original));
+        mvc.perform(get("/api/sessions/" + next)).andExpect(status().isNotFound());
+        assertThat(sessionCount()).isEqualTo(8);
 
         reschedule(original, at(tomorrow, "17:00"), false)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.startsAt").value(at(tomorrow, "17:00")));
+    }
+
+    @Test
+    @DisplayName("reagendar a sessão nova: ela só muda de horário, sem deixar outra para trás; o horário fixo continua")
+    void rescheduleAgainMovesTheSameSession() throws Exception {
+        String original = sessionOfNewPatient("Maria Silva", "09:00");
+        String next = idOf(reschedule(original, at(tomorrow, "16:00"), false).andExpect(status().isOk()));
+
+        reschedule(next, at(tomorrow, "17:00"), false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(next))
+                .andExpect(jsonPath("$.startsAt").value(at(tomorrow, "17:00")))
+                .andExpect(jsonPath("$.rescheduledFromId").value(original))
+                .andExpect(jsonPath("$.fixedStartsAt").value(at(tomorrow, "09:00")));
+        reschedule(next, at(tomorrow, "18:00"), false).andExpect(status().isOk());
+
+        assertThat(sessionCount()).isEqualTo(9);
+        assertThat(columnOf(original, "status")).isEqualTo("RESCHEDULED");
+    }
+
+    @Test
+    @DisplayName("reagendar a sessão nova de volta ao horário fixo: o reagendamento é desfeito")
+    void rescheduleBackToTheFixedTimeUndoes() throws Exception {
+        String original = sessionOfNewPatient("Maria Silva", "09:00");
+        String next = idOf(reschedule(original, at(tomorrow, "16:00"), false).andExpect(status().isOk()));
+
+        reschedule(next, at(tomorrow, "09:00"), false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(original))
+                .andExpect(jsonPath("$.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.fixedStartsAt").doesNotExist());
+
+        mvc.perform(get("/api/sessions/" + next)).andExpect(status().isNotFound());
+        assertThat(sessionCount()).isEqualTo(8);
     }
 
     @Test

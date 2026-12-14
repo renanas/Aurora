@@ -96,8 +96,10 @@ export function SessionPanel({
                 para {formatDateBR(dateOf(movedTo.startsAt))} às {timeOf(movedTo.startsAt)}
               </span>
             )}
-            {session.rescheduledFromId && session.status !== 'RESCHEDULED' && (
-              <span className="ml-2 text-slate-600">(veio de um reagendamento)</span>
+            {session.fixedStartsAt && session.status !== 'RESCHEDULED' && (
+              <span className="ml-2 text-slate-600">
+                (reagendada; horário fixo: {formatDateBR(dateOf(session.fixedStartsAt))} às {timeOf(session.fixedStartsAt)})
+              </span>
             )}
           </Row>
           <Row label="Valor">
@@ -223,11 +225,11 @@ export function SessionPanel({
 
         {canUndoReschedule && mode === 'none' && (
           <div className="mt-6 space-y-2">
-            <ActionButton disabled={busy} onClick={() => run({ kind: 'undo-reschedule' })}>
+            <ActionButton disabled={busy} onClick={() => run({ kind: 'undo-reschedule' }, onClose)}>
               Desfazer reagendamento
             </ActionButton>
             <p className="text-sm text-slate-600">
-              A sessão original volta para o horário dela, com o pagamento, e esta é cancelada sem cobrança.
+              A sessão volta para o horário fixo, com o pagamento. Arrastar de volta para o horário fixo faz o mesmo.
             </p>
           </div>
         )}

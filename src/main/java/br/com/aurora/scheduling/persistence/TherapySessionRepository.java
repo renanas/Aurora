@@ -5,6 +5,7 @@ import br.com.aurora.scheduling.domain.SessionStatus;
 import br.com.aurora.scheduling.domain.TherapySession;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +28,9 @@ public interface TherapySessionRepository extends JpaRepository<TherapySession, 
             """)
     List<TherapySession> findInRange(@Param("psychologistId") UUID psychologistId,
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** Várias sessões pelo id, só da psicóloga dada. */
+    List<TherapySession> findByIdInAndPsychologistId(Collection<UUID> ids, UUID psychologistId);
 
     long countByRecurrenceId(UUID recurrenceId);
 

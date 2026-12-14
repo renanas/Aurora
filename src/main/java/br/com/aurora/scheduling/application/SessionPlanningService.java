@@ -74,7 +74,11 @@ public class SessionPlanningService {
         return query.get(id);
     }
 
-    /** Reagenda: devolve a sessão NOVA. Repetir o mesmo pedido devolve a nova já criada. */
+    /**
+     * Reagenda: devolve a sessão NOVA. Repetir o mesmo pedido devolve a nova já criada.
+     * Uma sessão que já veio de um reagendamento não gera outra: só muda de horário (o horário fixo continua
+     * sendo o da original) e, se voltar para o horário fixo, o reagendamento é desfeito.
+     */
     @Transactional
     public SessionDetails reschedule(UUID id, LocalDateTime newStart, boolean confirmOverlap) {
         TherapySession original = load(id);
@@ -85,13 +89,25 @@ public class SessionPlanningService {
                 return query.get(existing.get().getId());
             }
         }
+        if (original.getRescheduledFromId() != null && original.getStatus() == SessionStatus.SCHEDULED) {
+            TherapySession fixed = load(original.getRescheduledFromId());
+            if (fixed.getStatus() == SessionStatus.RESCHEDULED) {
+                if (newStart.equals(fixed.getStartsAt())) {
+                    return undoReschedule(id, confirmOverlap);
+                }
+                return changeTime(id, newStart, confirmOverlap);
+            }
+        }
         TherapySession next = original.rescheduleTo(newStart, now());
         checkOverlap(newStart, next.getDurationMinutes(), confirmOverlap, Set.of(id));
         TherapySession saved = sessions.save(next);
         return query.get(saved.getId());
     }
 
-    /** Desfaz o reagendamento. O id é o da sessão NOVA; devolve a original, de volta à agenda. */
+    /**
+     * Desfaz o reagendamento. O id é o da sessão NOVA; devolve a original, de volta à agenda.
+     * A nova é apagada, para não deixar rastro na agenda.
+     */
     @Transactional
     public SessionDetails undoReschedule(UUID id, boolean confirmOverlap) {
         TherapySession replacement = load(id);
@@ -108,6 +124,8 @@ public class SessionPlanningService {
         }
         replacement.undoReschedule(original, now());
         checkOverlap(original.getStartsAt(), original.getDurationMinutes(), confirmOverlap, Set.of(originalId, id));
+        sessions.delete(replacement);
+        sessions.flush();
         return query.get(originalId);
     }
 
