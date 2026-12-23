@@ -15,7 +15,7 @@ import { messageFor } from '../../shared/api/errors';
 import { useSessionAction, useSessions } from './api';
 import { AppointmentPanel } from './AppointmentPanel';
 import { useAppointments, useSaveAppointment, type Appointment } from './appointmentsApi';
-import { formatMinutes, minutesFromOffset } from './clickSlot';
+import { formatMinutes, minutesFromOffset, startThatFits } from './clickSlot';
 import { DayPanel } from './DayPanel';
 import { useDaysOff } from './daysOffApi';
 import { dropTarget, type ColumnBox, type DropTarget } from './dragMove';
@@ -75,6 +75,8 @@ export default function AgendaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<{ kind: ItemKind; id: string } | null>(null);
   const [creating, setCreating] = useState<{ kind: ItemKind; date: string; time: string } | null>(null);
+  /** Compromisso copiado: enquanto houver um, tocar num horário vazio cola em vez de abrir "Nova sessão". */
+  const [copied, setCopied] = useState<Appointment | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
@@ -129,6 +131,26 @@ export default function AgendaPage() {
   const startCreating = (kind: ItemKind, date: string, time: string) => {
     setSelected(null);
     setCreating({ kind, date, time });
+  };
+
+  const startCopying = (appointment: Appointment) => {
+    setSelected(null);
+    saveAppointment.reset();
+    setCopied(appointment);
+  };
+
+  /** Cola uma cópia solta: mesmo nome e duração, sem repetir a série do original. */
+  const pasteAt = (date: string, touchedMinutes: number) => {
+    if (!copied || saveAppointment.isPending) return;
+    const durationMinutes = minutesOfDay(copied.endsAt) - minutesOfDay(copied.startsAt);
+    const startMinutes = startThatFits(touchedMinutes, durationMinutes);
+    saveAppointment.mutate({
+      input: {
+        title: copied.title,
+        startsAt: `${date}T${formatMinutes(startMinutes)}`,
+        endsAt: `${date}T${formatMinutes(startMinutes + durationMinutes)}`,
+      },
+    });
   };
 
   // ---------- arrastar para reagendar ----------
@@ -517,12 +539,17 @@ export default function AgendaPage() {
                     if (event.target !== event.currentTarget || isClickAfterDrop()) {
                       return;
                     }
-                    if (isDayOff) {
+                    if (isDayOff && !copied) {
                       setOpenDay(dayString);
                       return;
                     }
                     const offset = event.clientY - event.currentTarget.getBoundingClientRect().top;
-                    startCreating('session', dayString, formatMinutes(minutesFromOffset(offset, HOUR_PX, startHour)));
+                    const touchedMinutes = minutesFromOffset(offset, HOUR_PX, startHour);
+                    if (copied) {
+                      pasteAt(dayString, touchedMinutes);
+                      return;
+                    }
+                    startCreating('session', dayString, formatMinutes(touchedMinutes));
                   }}
                 >
                   {hours.map((hour, hourIndex) => (
@@ -588,7 +615,10 @@ export default function AgendaPage() {
                         <div className="font-semibold">
                           {timeOf(appointment.startsAt)}–{timeOf(appointment.endsAt)}
                         </div>
-                        <div className="truncate">{appointment.title}</div>
+                        <div className="truncate">
+                          {appointment.seriesId && <span aria-label="recorrente">↻ </span>}
+                          {appointment.title}
+                        </div>
                       </button>
                     );
                   })}
@@ -633,7 +663,26 @@ export default function AgendaPage() {
           key={selectedAppointment.id}
           appointment={selectedAppointment}
           onClose={() => setSelected(null)}
+          onCopy={startCopying}
         />
+      )}
+
+      {copied && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-4 z-[7] mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl border border-yellow-600 bg-yellow-200 px-4 py-3 text-sm text-yellow-950 shadow-xl"
+        >
+          <span>
+            <strong>{copied.title}</strong> copiado. Toque num horário vazio para colar, quantas vezes quiser.
+          </span>
+          <button
+            type="button"
+            onClick={() => setCopied(null)}
+            className="shrink-0 rounded-lg border border-yellow-600 px-3 py-2 font-medium hover:bg-yellow-300"
+          >
+            Terminar
+          </button>
+        </div>
       )}
 
       {openDay && (

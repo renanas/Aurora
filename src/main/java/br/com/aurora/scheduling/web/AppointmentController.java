@@ -40,19 +40,21 @@ public class AppointmentController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AppointmentResponse create(@Valid @RequestBody AppointmentRequest request) {
-        return AppointmentResponse.from(service.create(request.title(),
-                RequestDateTimes.parse(request.startsAt()), RequestDateTimes.parse(request.endsAt())));
+        return AppointmentResponse.from(service.create(request.toInput()));
     }
 
+    /** following = true altera também os próximos da mesma série. */
     @PutMapping("/{id}")
-    public AppointmentResponse update(@PathVariable("id") UUID id, @Valid @RequestBody AppointmentRequest request) {
-        return AppointmentResponse.from(service.update(id, request.title(),
-                RequestDateTimes.parse(request.startsAt()), RequestDateTimes.parse(request.endsAt())));
+    public AppointmentResponse update(@PathVariable("id") UUID id, @Valid @RequestBody AppointmentRequest request,
+            @RequestParam(name = "following", defaultValue = "false") boolean following) {
+        return AppointmentResponse.from(service.update(id, request.toInput(), following));
     }
 
+    /** following = true apaga também os próximos da mesma série. */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable("id") UUID id) {
-        service.delete(id);
+    public void delete(@PathVariable("id") UUID id,
+            @RequestParam(name = "following", defaultValue = "false") boolean following) {
+        service.delete(id, following);
     }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMinutes, minutesFromOffset } from './clickSlot'
+import { formatMinutes, minutesFromOffset, startThatFits } from './clickSlot'
 
 describe('minutesFromOffset', () => {
   it('começa na hora do topo da grade', () => {
@@ -29,5 +29,15 @@ describe('formatMinutes', () => {
     expect(formatMinutes(0)).toBe('00:00')
     expect(formatMinutes(9 * 60 + 5)).toBe('09:05')
     expect(formatMinutes(23 * 60 + 45)).toBe('23:45')
+  })
+})
+
+describe('startThatFits', () => {
+  it('mantém o horário tocado quando o compromisso cabe no dia', () => {
+    expect(startThatFits(14 * 60, 90)).toBe(14 * 60)
+  })
+
+  it('perto da meia-noite, começa mais cedo para terminar no mesmo dia', () => {
+    expect(startThatFits(23 * 60 + 30, 60)).toBe(22 * 60 + 45)
   })
 })

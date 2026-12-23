@@ -41,6 +41,10 @@ public class Appointment {
     @Column(name = "duration_minutes", nullable = false)
     private short durationMinutes;
 
+    /** Liga as repetições de um compromisso recorrente; nulo = compromisso único. */
+    @Column(name = "series_id")
+    private UUID seriesId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -67,6 +71,14 @@ public class Appointment {
     public void change(String newTitle, LocalDateTime newStart, LocalDateTime newEnd, Instant now) {
         apply(newTitle, newStart, newEnd);
         updatedAt = now;
+    }
+
+    /** Passa a fazer parte de uma série. Quem já é de uma não troca. */
+    public void joinSeries(UUID newSeriesId) {
+        if (seriesId != null) {
+            throw new BusinessRuleException("APPOINTMENT_ALREADY_REPEATS", "Este compromisso já se repete.");
+        }
+        seriesId = Objects.requireNonNull(newSeriesId, "newSeriesId");
     }
 
     private void apply(String newTitle, LocalDateTime newStart, LocalDateTime newEnd) {
@@ -99,6 +111,10 @@ public class Appointment {
 
     public UUID getPsychologistId() {
         return psychologistId;
+    }
+
+    public UUID getSeriesId() {
+        return seriesId;
     }
 
     public String getTitle() {

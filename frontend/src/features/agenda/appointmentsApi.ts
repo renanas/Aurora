@@ -7,6 +7,8 @@ export interface Appointment {
   title: string
   startsAt: string
   endsAt: string
+  /** O mesmo em todas as repetições de um compromisso recorrente; null se for único. */
+  seriesId: string | null
 }
 
 export const APPOINTMENTS_KEY = ['appointments'] as const
@@ -18,19 +20,24 @@ export function useAppointments(from: string, to: string) {
   })
 }
 
+export type AppointmentRepeat = 'WEEKDAYS' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY'
+
 export interface AppointmentInput {
   title: string
   startsAt: string
   endsAt: string
+  repeat?: AppointmentRepeat
+  /** Último dia possível da repetição, "2027-12-16". Só com repeat. */
+  repeatUntil?: string
 }
 
-/** Cria (sem id) ou altera (com id) um compromisso. Recarrega a agenda também se falhar. */
+/** Cria (sem id) ou altera (com id; following = também os próximos da série) um compromisso. Recarrega a agenda também se falhar. */
 export function useSaveAppointment() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: AppointmentInput }) =>
+    mutationFn: ({ id, input, following = false }: { id?: string; input: AppointmentInput; following?: boolean }) =>
       id
-        ? api<Appointment>(`/appointments/${id}`, { method: 'PUT', body: input })
+        ? api<Appointment>(`/appointments/${id}?following=${following}`, { method: 'PUT', body: input })
         : api<Appointment>('/appointments', { method: 'POST', body: input }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: APPOINTMENTS_KEY }),
   })
@@ -39,7 +46,8 @@ export function useSaveAppointment() {
 export function useDeleteAppointment() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api<void>(`/appointments/${id}`, { method: 'DELETE' }),
+    mutationFn: ({ id, following }: { id: string; following: boolean }) =>
+      api<void>(`/appointments/${id}?following=${following}`, { method: 'DELETE' }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: APPOINTMENTS_KEY }),
   })
 }

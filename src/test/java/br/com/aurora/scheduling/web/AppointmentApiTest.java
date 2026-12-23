@@ -14,6 +14,7 @@ import br.com.aurora.TestcontainersConfig;
 import br.com.aurora.shared.error.RequestIdFilter;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -111,6 +112,94 @@ class AppointmentApiTest {
                 .andExpect(status().is4xxClientError());
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM appointment", Integer.class)).isZero();
+    }
+
+    /** Cria uma série semanal de 4 quartas (16/12 a 06/01), das 14:00 às 15:00, e devolve o id da primeira. */
+    private String createWeeklySeries() throws Exception {
+        String body = mvc.perform(post("/api/appointments").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Supervisão","startsAt":"2026-12-16T14:00","endsAt":"2026-12-16T15:00",
+                                 "repeat":"WEEKLY","repeatUntil":"2027-01-06"}"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.seriesId").isNotEmpty())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return JsonPath.read(body, "$.id");
+    }
+
+    private List<String> allStarts() {
+        return jdbc.queryForList(
+                "SELECT to_char(starts_at, 'YYYY-MM-DD HH24:MI') FROM appointment ORDER BY starts_at", String.class);
+    }
+
+    private String idAt(String startsAt) {
+        return jdbc.queryForObject("SELECT id::text FROM appointment WHERE starts_at = ?::timestamp", String.class,
+                startsAt);
+    }
+
+    @Test
+    @DisplayName("recorrente: cria até a data final, inclusive")
+    void createsSeries() throws Exception {
+        createWeeklySeries();
+        assertThat(allStarts()).containsExactly(
+                "2026-12-16 14:00", "2026-12-23 14:00", "2026-12-30 14:00", "2027-01-06 14:00");
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT series_id) FROM appointment", Integer.class)).isOne();
+    }
+
+    @Test
+    @DisplayName("recorrente: alterar só um não mexe nos outros; com following, os próximos andam junto")
+    void updatesOneOrFollowing() throws Exception {
+        createWeeklySeries();
+        send(put("/api/appointments/" + idAt("2026-12-23 14:00")), "Supervisão", "2026-12-23T16:00",
+                "2026-12-23T17:00").andExpect(status().isOk());
+        assertThat(allStarts()).containsExactly(
+                "2026-12-16 14:00", "2026-12-23 16:00", "2026-12-30 14:00", "2027-01-06 14:00");
+
+        send(put("/api/appointments/" + idAt("2026-12-30 14:00") + "?following=true"), "Grupo",
+                "2026-12-31T09:00", "2026-12-31T10:30").andExpect(status().isOk());
+        assertThat(allStarts()).containsExactly(
+                "2026-12-16 14:00", "2026-12-23 16:00", "2026-12-31 09:00", "2027-01-07 09:00");
+        assertThat(jdbc.queryForList("SELECT title || duration_minutes FROM appointment ORDER BY starts_at",
+                String.class)).containsExactly("Supervisão60", "Supervisão60", "Grupo90", "Grupo90");
+    }
+
+    @Test
+    @DisplayName("recorrente: apagar só um ou este e os próximos")
+    void deletesOneOrFollowing() throws Exception {
+        String first = createWeeklySeries();
+        mvc.perform(delete("/api/appointments/" + idAt("2026-12-30 14:00") + "?following=true"))
+                .andExpect(status().isNoContent());
+        assertThat(allStarts()).containsExactly("2026-12-16 14:00", "2026-12-23 14:00");
+        mvc.perform(delete("/api/appointments/" + first)).andExpect(status().isNoContent());
+        assertThat(allStarts()).containsExactly("2026-12-23 14:00");
+    }
+
+    @Test
+    @DisplayName("um compromisso único pode passar a se repetir; um que já repete, não de novo")
+    void singleBecomesSeries() throws Exception {
+        String id = create("Curso", "2026-12-16T14:00", "2026-12-16T15:00");
+        String monthly = """
+                {"title":"Curso","startsAt":"2026-12-16T14:00","endsAt":"2026-12-16T15:00",
+                 "repeat":"MONTHLY","repeatUntil":"2027-02-16"}""";
+        mvc.perform(put("/api/appointments/" + id).contentType(MediaType.APPLICATION_JSON).content(monthly))
+                .andExpect(status().isOk());
+        assertThat(allStarts()).containsExactly("2026-12-16 14:00", "2027-01-16 14:00", "2027-02-16 14:00");
+
+        mvc.perform(put("/api/appointments/" + id).contentType(MediaType.APPLICATION_JSON).content(monthly))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("APPOINTMENT_ALREADY_REPEATS"));
+        assertThat(allStarts()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("repetição sem data final, longa demais ou sem nenhuma data: 422 e nada é gravado")
+    void invalidRepeat() throws Exception {
+        String base = """
+                {"title":"Curso","startsAt":"2026-12-16T14:00","endsAt":"2026-12-16T15:00","repeat":"WEEKLY\"""";
+        for (String until : List.of("", ",\"repeatUntil\":\"2028-12-17\"", ",\"repeatUntil\":\"2026-12-20\"")) {
+            mvc.perform(post("/api/appointments").contentType(MediaType.APPLICATION_JSON).content(base + until + "}"))
+                    .andExpect(status().isUnprocessableEntity());
+        }
+        assertThat(allStarts()).isEmpty();
     }
 
     @Test

@@ -24,4 +24,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             """)
     List<Appointment> findInRange(@Param("psychologistId") UUID psychologistId,
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** Repetições de uma série a partir de um horário, inclusive. */
+    @Query("""
+            select a from Appointment a
+            where a.psychologistId = :psychologistId
+              and a.seriesId = :seriesId
+              and a.startsAt >= :from
+            order by a.startsAt
+            """)
+    List<Appointment> findSeriesFrom(@Param("psychologistId") UUID psychologistId,
+            @Param("seriesId") UUID seriesId, @Param("from") LocalDateTime from);
 }
