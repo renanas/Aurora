@@ -77,4 +77,18 @@ class SessionAutoCompleteJobTest {
         assertThat(statusOf(noShow)).isEqualTo("NO_SHOW");
         assertThat(statusOf(cancelled)).isEqualTo("CANCELLED");
     }
+
+    @Test
+    @DisplayName("sessão num dia sem atendimento não é concluída sozinha (não entra nos ganhos)")
+    void skipsDaysOff() {
+        jdbc.update("INSERT INTO day_off (psychologist_id, day) VALUES ('" + OWNER + "', '2026-09-27')");
+        UUID onDayOff = session("2026-09-27 15:00", "SCHEDULED");
+        UUID onWorkday = session("2026-09-26 15:00", "SCHEDULED");
+
+        Clock clock = Clock.fixed(NOW.atZone(SystemConstants.ZONE).toInstant(), SystemConstants.ZONE);
+        new SessionAutoCompleteJob(sessions, clock).run();
+
+        assertThat(statusOf(onDayOff)).isEqualTo("SCHEDULED");
+        assertThat(statusOf(onWorkday)).isEqualTo("COMPLETED");
+    }
 }

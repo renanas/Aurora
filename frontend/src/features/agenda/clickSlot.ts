@@ -9,6 +9,12 @@ export function minutesFromOffset(offsetPx: number, hourPx: number, startHour: n
   return Math.min(Math.max(snapped, 0), 24 * 60 - stepMinutes)
 }
 
+/** Início para um bloco desta duração caber no dia (até 23:59): perto da meia-noite, começa mais cedo. */
+export function startThatFits(startMinutes: number, durationMinutes: number, stepMinutes = 15): number {
+  const latestStart = 23 * 60 + 59 - durationMinutes
+  return startMinutes <= latestStart ? startMinutes : Math.max(0, Math.floor(latestStart / stepMinutes) * stepMinutes)
+}
+
 /** 570 -> "09:30" */
 export function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60)

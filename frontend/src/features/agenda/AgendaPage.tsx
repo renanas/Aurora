@@ -15,8 +15,11 @@ import { messageFor } from '../../shared/api/errors';
 import { useSessionAction, useSessions } from './api';
 import { AppointmentPanel } from './AppointmentPanel';
 import { useAppointments, useSaveAppointment, type Appointment } from './appointmentsApi';
-import { formatMinutes, minutesFromOffset } from './clickSlot';
+import { formatMinutes, minutesFromOffset, startThatFits } from './clickSlot';
+import { DayPanel } from './DayPanel';
+import { useDaysOff } from './daysOffApi';
 import { dropTarget, type ColumnBox, type DropTarget } from './dragMove';
+import { holidayName } from './holidays';
 import { NewSessionPanel, SessionPanel } from './SessionPanel';
 import { statusBlockClasses, statusLabel } from './status';
 import { hourRange, layoutDay } from './weekLayout';
@@ -39,6 +42,10 @@ function fixedLabel(fixedStartsAt: string): string {
   const fixedDay = parseDateString(dateOf(fixedStartsAt));
   return fixedDay ? `${weekdayShort(fixedDay)} ${timeOf(fixedStartsAt)}` : timeOf(fixedStartsAt);
 }
+
+/** Fundo listrado do dia sem atendimento (as cores acompanham o modo escuro). */
+const DAY_OFF_BACKGROUND =
+  'repeating-linear-gradient(135deg, var(--color-slate-200) 0 10px, var(--color-slate-100) 10px 20px)';
 
 type ItemKind = 'session' | 'appointment';
 
@@ -68,6 +75,9 @@ export default function AgendaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<{ kind: ItemKind; id: string } | null>(null);
   const [creating, setCreating] = useState<{ kind: ItemKind; date: string; time: string } | null>(null);
+  /** Compromisso copiado: enquanto houver um, tocar num horário vazio cola em vez de abrir "Nova sessão". */
+  const [copied, setCopied] = useState<Appointment | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const today = useMemo(() => new Date(), []);
@@ -82,6 +92,8 @@ export default function AgendaPage() {
   const sessions = useMemo(() => sessionsQuery.data ?? [], [sessionsQuery.data]);
   const appointmentsQuery = useAppointments(toDateString(weekStart), toDateString(weekEnd));
   const appointments = useMemo(() => appointmentsQuery.data ?? [], [appointmentsQuery.data]);
+  const daysOffQuery = useDaysOff(toDateString(weekStart), toDateString(weekEnd));
+  const daysOff = daysOffQuery.data ?? [];
   const sessionAction = useSessionAction();
   const saveAppointment = useSaveAppointment();
 
@@ -121,9 +133,30 @@ export default function AgendaPage() {
     setCreating({ kind, date, time });
   };
 
+  const startCopying = (appointment: Appointment) => {
+    setSelected(null);
+    saveAppointment.reset();
+    setCopied(appointment);
+  };
+
+  /** Cola uma cópia solta: mesmo nome e duração, sem repetir a série do original. */
+  const pasteAt = (date: string, touchedMinutes: number) => {
+    if (!copied || saveAppointment.isPending) return;
+    const durationMinutes = minutesOfDay(copied.endsAt) - minutesOfDay(copied.startsAt);
+    const startMinutes = startThatFits(touchedMinutes, durationMinutes);
+    saveAppointment.mutate({
+      input: {
+        title: copied.title,
+        startsAt: `${date}T${formatMinutes(startMinutes)}`,
+        endsAt: `${date}T${formatMinutes(startMinutes + durationMinutes)}`,
+      },
+    });
+  };
+
   // ---------- arrastar para reagendar ----------
 
   const bodyRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const columnRefs = useRef(new Map<string, HTMLDivElement>());
   const pendingRef = useRef<PendingGesture | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -344,7 +377,7 @@ export default function AgendaPage() {
   };
 
   const dropError = sessionAction.error ?? saveAppointment.error;
-  const loadError = sessionsQuery.error ?? appointmentsQuery.error;
+  const loadError = sessionsQuery.error ?? appointmentsQuery.error ?? daysOffQuery.error;
   const isLoading = sessionsQuery.isLoading || appointmentsQuery.isLoading;
 
   return (
@@ -418,29 +451,54 @@ export default function AgendaPage() {
 
       <p className="mb-2 text-xs text-slate-500">
         Para reagendar, segure a sessão e arraste para o novo horário. Compromissos aparecem em amarelo; sessão reagendada fica em azul, e o horário fixo dela, apagado.
+        Toque na data para marcar um dia em que não vai atender.
       </p>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <div className="min-w-[760px]">
-          {/* Cabeçalho dos dias */}
-          <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b border-slate-200">
+      <div className="rounded-xl border border-slate-200 bg-white">
+        {/*
+          Cabeçalho dos dias: fica preso no topo da tela quando a página desce. Está fora da área que rola
+          para os lados (dentro dela o "sticky" não acompanha a página), então segue o scroll lateral da grade.
+        */}
+        <div
+          ref={headerRef}
+          className="sticky top-0 z-[6] overflow-hidden rounded-t-xl border-b border-slate-200 bg-white shadow-sm"
+        >
+          <div className="grid min-w-[760px] grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
             <div />
             {days.map((day) => {
-              const isToday = toDateString(day) === todayString;
+              const dayString = toDateString(day);
+              const isToday = dayString === todayString;
+              const holiday = holidayName(day);
+              const dayClasses = holiday
+                ? 'bg-red-100 text-red-900 hover:bg-red-200'
+                : isToday
+                  ? 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'
+                  : 'text-slate-700 hover:bg-slate-50';
               return (
-                <div
-                  key={toDateString(day)}
-                  className={`px-2 py-2 text-center text-sm ${isToday ? 'bg-indigo-50 font-semibold text-indigo-900' : 'text-slate-700'}`}
+                <button
+                  key={dayString}
+                  type="button"
+                  onClick={() => setOpenDay(dayString)}
+                  className={`flex min-w-0 flex-col items-center px-1 py-2 text-sm ${dayClasses} ${isToday ? 'font-semibold' : ''}`}
+                  aria-label={`${weekdayShort(day)} ${formatDayMonth(day)}${holiday ? `, feriado: ${holiday}` : ''}${daysOff.includes(dayString) ? ', sem atendimento' : ''}`}
                 >
-                  <div className="capitalize">{weekdayShort(day)}</div>
-                  <div>{formatDayMonth(day)}</div>
-                </div>
+                  <span className="capitalize">{weekdayShort(day)}</span>
+                  <span>{formatDayMonth(day)}</span>
+                  {holiday && <span className="max-w-full truncate text-xs font-medium">{holiday}</span>}
+                </button>
               );
             })}
           </div>
+        </div>
 
+        <div
+          className="overflow-x-auto rounded-b-xl"
+          onScroll={(event) => {
+            if (headerRef.current) headerRef.current.scrollLeft = event.currentTarget.scrollLeft;
+          }}
+        >
           {/* Corpo: coluna de horas + 7 dias */}
-          <div ref={bodyRef} className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
+          <div ref={bodyRef} className="grid min-w-[760px] grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
             <div className="relative" style={{ height: gridHeight }}>
               {hours.map((hour, hourIndex) => (
                 <div
@@ -464,6 +522,8 @@ export default function AgendaPage() {
                   endMin: minutesOfDay(item.endsAt),
                 })),
               );
+              const isDayOff = daysOff.includes(dayString);
+              const dayHoliday = holidayName(day);
               const ghost = drag && drag.target.date === dayString ? drag : null;
               return (
                 <div
@@ -473,14 +533,23 @@ export default function AgendaPage() {
                     else columnRefs.current.delete(dayString);
                   }}
                   className={`relative cursor-cell border-l border-slate-200 ${dayString === todayString ? 'bg-indigo-50/30' : ''}`}
-                  style={{ height: gridHeight }}
+                  style={{ height: gridHeight, background: isDayOff ? DAY_OFF_BACKGROUND : undefined }}
                   onClick={(event) => {
                     // Só o toque em espaço vazio conta; o toque num bloco abre o painel dele.
                     if (event.target !== event.currentTarget || isClickAfterDrop()) {
                       return;
                     }
+                    if (isDayOff && !copied) {
+                      setOpenDay(dayString);
+                      return;
+                    }
                     const offset = event.clientY - event.currentTarget.getBoundingClientRect().top;
-                    startCreating('session', dayString, formatMinutes(minutesFromOffset(offset, HOUR_PX, startHour)));
+                    const touchedMinutes = minutesFromOffset(offset, HOUR_PX, startHour);
+                    if (copied) {
+                      pasteAt(dayString, touchedMinutes);
+                      return;
+                    }
+                    startCreating('session', dayString, formatMinutes(touchedMinutes));
                   }}
                 >
                   {hours.map((hour, hourIndex) => (
@@ -490,6 +559,12 @@ export default function AgendaPage() {
                       style={{ top: hourIndex * HOUR_PX }}
                     />
                   ))}
+                  {isDayOff && (
+                    <div className="pointer-events-none absolute inset-x-1 top-2 rounded-md bg-white px-1 py-2 text-center text-xs text-slate-700 shadow-sm">
+                      {dayHoliday && <div className="font-semibold">{dayHoliday}</div>}
+                      <div>Não vou atender</div>
+                    </div>
+                  )}
                   {positioned.map((positionedItem) => {
                     const top = ((positionedItem.startMin - startHour * 60) / 60) * HOUR_PX;
                     const height = ((positionedItem.endMin - positionedItem.startMin) / 60) * HOUR_PX;
@@ -540,13 +615,16 @@ export default function AgendaPage() {
                         <div className="font-semibold">
                           {timeOf(appointment.startsAt)}–{timeOf(appointment.endsAt)}
                         </div>
-                        <div className="truncate">{appointment.title}</div>
+                        <div className="truncate">
+                          {appointment.seriesId && <span aria-label="recorrente">↻ </span>}
+                          {appointment.title}
+                        </div>
                       </button>
                     );
                   })}
                   {ghost && (
                     <div
-                      className={`pointer-events-none absolute inset-x-0.5 z-10 rounded-md border-2 border-dashed px-1.5 py-1 text-xs font-semibold shadow-lg ${ghost.kind === 'appointment' ? 'border-yellow-700 bg-yellow-200/90 text-yellow-950' : 'border-indigo-600 bg-indigo-200/90 text-indigo-950'}`}
+                      className={`pointer-events-none absolute inset-x-0.5 z-[5] rounded-md border-2 border-dashed px-1.5 py-1 text-xs font-semibold shadow-lg ${ghost.kind === 'appointment' ? 'border-yellow-700 bg-yellow-200/90 text-yellow-950' : 'border-indigo-600 bg-indigo-200/90 text-indigo-950'}`}
                       style={{
                         top: ((ghost.target.startMinutes - startHour * 60) / 60) * HOUR_PX,
                         height: (ghost.durationMinutes / 60) * HOUR_PX - 2,
@@ -585,6 +663,37 @@ export default function AgendaPage() {
           key={selectedAppointment.id}
           appointment={selectedAppointment}
           onClose={() => setSelected(null)}
+          onCopy={startCopying}
+        />
+      )}
+
+      {copied && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-4 z-[7] mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl border border-yellow-600 bg-yellow-200 px-4 py-3 text-sm text-yellow-950 shadow-xl"
+        >
+          <span>
+            <strong>{copied.title}</strong> copiado. Toque num horário vazio para colar, quantas vezes quiser.
+          </span>
+          <button
+            type="button"
+            onClick={() => setCopied(null)}
+            className="shrink-0 rounded-lg border border-yellow-600 px-3 py-2 font-medium hover:bg-yellow-300"
+          >
+            Terminar
+          </button>
+        </div>
+      )}
+
+      {openDay && (
+        <DayPanel
+          key={openDay}
+          day={openDay}
+          isOff={daysOff.includes(openDay)}
+          scheduledSessions={sessions.filter(
+            (session) => session.status === 'SCHEDULED' && dateOf(session.startsAt) === openDay,
+          )}
+          onClose={() => setOpenDay(null)}
         />
       )}
 
