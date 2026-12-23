@@ -124,6 +124,7 @@ export default function AgendaPage() {
   // ---------- arrastar para reagendar ----------
 
   const bodyRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const columnRefs = useRef(new Map<string, HTMLDivElement>());
   const pendingRef = useRef<PendingGesture | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -420,10 +421,16 @@ export default function AgendaPage() {
         Para reagendar, segure a sessão e arraste para o novo horário. Compromissos aparecem em amarelo; sessão reagendada fica em azul, e o horário fixo dela, apagado.
       </p>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <div className="min-w-[760px]">
-          {/* Cabeçalho dos dias */}
-          <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b border-slate-200">
+      <div className="rounded-xl border border-slate-200 bg-white">
+        {/*
+          Cabeçalho dos dias: fica preso no topo da tela quando a página desce. Está fora da área que rola
+          para os lados (dentro dela o "sticky" não acompanha a página), então segue o scroll lateral da grade.
+        */}
+        <div
+          ref={headerRef}
+          className="sticky top-0 z-[6] overflow-hidden rounded-t-xl border-b border-slate-200 bg-white shadow-sm"
+        >
+          <div className="grid min-w-[760px] grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
             <div />
             {days.map((day) => {
               const isToday = toDateString(day) === todayString;
@@ -438,9 +445,16 @@ export default function AgendaPage() {
               );
             })}
           </div>
+        </div>
 
+        <div
+          className="overflow-x-auto rounded-b-xl"
+          onScroll={(event) => {
+            if (headerRef.current) headerRef.current.scrollLeft = event.currentTarget.scrollLeft;
+          }}
+        >
           {/* Corpo: coluna de horas + 7 dias */}
-          <div ref={bodyRef} className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
+          <div ref={bodyRef} className="grid min-w-[760px] grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
             <div className="relative" style={{ height: gridHeight }}>
               {hours.map((hour, hourIndex) => (
                 <div
@@ -546,7 +560,7 @@ export default function AgendaPage() {
                   })}
                   {ghost && (
                     <div
-                      className={`pointer-events-none absolute inset-x-0.5 z-10 rounded-md border-2 border-dashed px-1.5 py-1 text-xs font-semibold shadow-lg ${ghost.kind === 'appointment' ? 'border-yellow-700 bg-yellow-200/90 text-yellow-950' : 'border-indigo-600 bg-indigo-200/90 text-indigo-950'}`}
+                      className={`pointer-events-none absolute inset-x-0.5 z-[5] rounded-md border-2 border-dashed px-1.5 py-1 text-xs font-semibold shadow-lg ${ghost.kind === 'appointment' ? 'border-yellow-700 bg-yellow-200/90 text-yellow-950' : 'border-indigo-600 bg-indigo-200/90 text-indigo-950'}`}
                       style={{
                         top: ((ghost.target.startMinutes - startHour * 60) / 60) * HOUR_PX,
                         height: (ghost.durationMinutes / 60) * HOUR_PX - 2,
