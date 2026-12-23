@@ -37,7 +37,8 @@ public interface TherapySessionRepository extends JpaRepository<TherapySession, 
 
     /**
      * Conclui as sessões AGENDADAS que já terminaram (de todas as psicólogas): quem não foi cancelada,
-     * reagendada nem marcada como falta, aconteceu. ends_at é calculado pelo banco.
+     * reagendada nem marcada como falta, aconteceu. Ficam de fora as dos dias sem atendimento: não
+     * aconteceram, e concluídas entrariam nos ganhos. ends_at é calculado pelo banco.
      */
     @Transactional
     @Modifying
@@ -46,6 +47,10 @@ public interface TherapySessionRepository extends JpaRepository<TherapySession, 
             set status = 'COMPLETED', updated_at = :now, version = version + 1
             where status = 'SCHEDULED'
               and ends_at <= :wallClock
+              and not exists (
+                  select 1 from day_off
+                  where day_off.psychologist_id = therapy_session.psychologist_id
+                    and day_off.day = cast(therapy_session.starts_at as date))
             """, nativeQuery = true)
     int completeEndedBefore(@Param("wallClock") LocalDateTime wallClock, @Param("now") Instant now);
 

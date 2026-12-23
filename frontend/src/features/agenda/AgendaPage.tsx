@@ -16,7 +16,10 @@ import { useSessionAction, useSessions } from './api';
 import { AppointmentPanel } from './AppointmentPanel';
 import { useAppointments, useSaveAppointment, type Appointment } from './appointmentsApi';
 import { formatMinutes, minutesFromOffset } from './clickSlot';
+import { DayPanel } from './DayPanel';
+import { useDaysOff } from './daysOffApi';
 import { dropTarget, type ColumnBox, type DropTarget } from './dragMove';
+import { holidayName } from './holidays';
 import { NewSessionPanel, SessionPanel } from './SessionPanel';
 import { statusBlockClasses, statusLabel } from './status';
 import { hourRange, layoutDay } from './weekLayout';
@@ -39,6 +42,10 @@ function fixedLabel(fixedStartsAt: string): string {
   const fixedDay = parseDateString(dateOf(fixedStartsAt));
   return fixedDay ? `${weekdayShort(fixedDay)} ${timeOf(fixedStartsAt)}` : timeOf(fixedStartsAt);
 }
+
+/** Fundo listrado do dia sem atendimento (as cores acompanham o modo escuro). */
+const DAY_OFF_BACKGROUND =
+  'repeating-linear-gradient(135deg, var(--color-slate-200) 0 10px, var(--color-slate-100) 10px 20px)';
 
 type ItemKind = 'session' | 'appointment';
 
@@ -68,6 +75,7 @@ export default function AgendaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<{ kind: ItemKind; id: string } | null>(null);
   const [creating, setCreating] = useState<{ kind: ItemKind; date: string; time: string } | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const today = useMemo(() => new Date(), []);
@@ -82,6 +90,8 @@ export default function AgendaPage() {
   const sessions = useMemo(() => sessionsQuery.data ?? [], [sessionsQuery.data]);
   const appointmentsQuery = useAppointments(toDateString(weekStart), toDateString(weekEnd));
   const appointments = useMemo(() => appointmentsQuery.data ?? [], [appointmentsQuery.data]);
+  const daysOffQuery = useDaysOff(toDateString(weekStart), toDateString(weekEnd));
+  const daysOff = daysOffQuery.data ?? [];
   const sessionAction = useSessionAction();
   const saveAppointment = useSaveAppointment();
 
@@ -345,7 +355,7 @@ export default function AgendaPage() {
   };
 
   const dropError = sessionAction.error ?? saveAppointment.error;
-  const loadError = sessionsQuery.error ?? appointmentsQuery.error;
+  const loadError = sessionsQuery.error ?? appointmentsQuery.error ?? daysOffQuery.error;
   const isLoading = sessionsQuery.isLoading || appointmentsQuery.isLoading;
 
   return (
@@ -419,6 +429,7 @@ export default function AgendaPage() {
 
       <p className="mb-2 text-xs text-slate-500">
         Para reagendar, segure a sessão e arraste para o novo horário. Compromissos aparecem em amarelo; sessão reagendada fica em azul, e o horário fixo dela, apagado.
+        Toque na data para marcar um dia em que não vai atender.
       </p>
 
       <div className="rounded-xl border border-slate-200 bg-white">
@@ -433,15 +444,26 @@ export default function AgendaPage() {
           <div className="grid min-w-[760px] grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
             <div />
             {days.map((day) => {
-              const isToday = toDateString(day) === todayString;
+              const dayString = toDateString(day);
+              const isToday = dayString === todayString;
+              const holiday = holidayName(day);
+              const dayClasses = holiday
+                ? 'bg-red-100 text-red-900 hover:bg-red-200'
+                : isToday
+                  ? 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'
+                  : 'text-slate-700 hover:bg-slate-50';
               return (
-                <div
-                  key={toDateString(day)}
-                  className={`px-2 py-2 text-center text-sm ${isToday ? 'bg-indigo-50 font-semibold text-indigo-900' : 'text-slate-700'}`}
+                <button
+                  key={dayString}
+                  type="button"
+                  onClick={() => setOpenDay(dayString)}
+                  className={`flex min-w-0 flex-col items-center px-1 py-2 text-sm ${dayClasses} ${isToday ? 'font-semibold' : ''}`}
+                  aria-label={`${weekdayShort(day)} ${formatDayMonth(day)}${holiday ? `, feriado: ${holiday}` : ''}${daysOff.includes(dayString) ? ', sem atendimento' : ''}`}
                 >
-                  <div className="capitalize">{weekdayShort(day)}</div>
-                  <div>{formatDayMonth(day)}</div>
-                </div>
+                  <span className="capitalize">{weekdayShort(day)}</span>
+                  <span>{formatDayMonth(day)}</span>
+                  {holiday && <span className="max-w-full truncate text-xs font-medium">{holiday}</span>}
+                </button>
               );
             })}
           </div>
@@ -478,6 +500,8 @@ export default function AgendaPage() {
                   endMin: minutesOfDay(item.endsAt),
                 })),
               );
+              const isDayOff = daysOff.includes(dayString);
+              const dayHoliday = holidayName(day);
               const ghost = drag && drag.target.date === dayString ? drag : null;
               return (
                 <div
@@ -487,10 +511,14 @@ export default function AgendaPage() {
                     else columnRefs.current.delete(dayString);
                   }}
                   className={`relative cursor-cell border-l border-slate-200 ${dayString === todayString ? 'bg-indigo-50/30' : ''}`}
-                  style={{ height: gridHeight }}
+                  style={{ height: gridHeight, background: isDayOff ? DAY_OFF_BACKGROUND : undefined }}
                   onClick={(event) => {
                     // Só o toque em espaço vazio conta; o toque num bloco abre o painel dele.
                     if (event.target !== event.currentTarget || isClickAfterDrop()) {
+                      return;
+                    }
+                    if (isDayOff) {
+                      setOpenDay(dayString);
                       return;
                     }
                     const offset = event.clientY - event.currentTarget.getBoundingClientRect().top;
@@ -504,6 +532,12 @@ export default function AgendaPage() {
                       style={{ top: hourIndex * HOUR_PX }}
                     />
                   ))}
+                  {isDayOff && (
+                    <div className="pointer-events-none absolute inset-x-1 top-2 rounded-md bg-white px-1 py-2 text-center text-xs text-slate-700 shadow-sm">
+                      {dayHoliday && <div className="font-semibold">{dayHoliday}</div>}
+                      <div>Não vou atender</div>
+                    </div>
+                  )}
                   {positioned.map((positionedItem) => {
                     const top = ((positionedItem.startMin - startHour * 60) / 60) * HOUR_PX;
                     const height = ((positionedItem.endMin - positionedItem.startMin) / 60) * HOUR_PX;
@@ -599,6 +633,18 @@ export default function AgendaPage() {
           key={selectedAppointment.id}
           appointment={selectedAppointment}
           onClose={() => setSelected(null)}
+        />
+      )}
+
+      {openDay && (
+        <DayPanel
+          key={openDay}
+          day={openDay}
+          isOff={daysOff.includes(openDay)}
+          scheduledSessions={sessions.filter(
+            (session) => session.status === 'SCHEDULED' && dateOf(session.startsAt) === openDay,
+          )}
+          onClose={() => setOpenDay(null)}
         />
       )}
 
